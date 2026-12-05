@@ -111,6 +111,7 @@ export default function UploadMain({
     const toastId = toast.loading("Uploading…");
 
     let successCount = 0;
+    let limitExceededCount = 0;
     for (const file of files) {
       try {
         const b64 = await encodeFile(file);
@@ -128,7 +129,12 @@ export default function UploadMain({
         };
         await uploadFile(payload);
         successCount++;
-      } catch (err) {
+      } catch (err: any) {
+        const status = err?.response?.status;
+        const detail = String(err?.response?.data?.message || err?.response?.data || err?.message || "");
+        if (status === 429 || /limit\s+exceeded/i.test(detail)) {
+          limitExceededCount++;
+        }
         console.error(`Upload failed for ${file.name}:`, err);
       }
     }
@@ -139,7 +145,13 @@ export default function UploadMain({
       toast.success(`Uploaded ${successCount}/${files.length} files`);
     } else if (successCount > 0) {
       toast.success(`Uploaded ${successCount}/${files.length} files`);
-      toast.error(`Failed to upload ${files.length - successCount} file(s)`);
+      if (limitExceededCount > 0) {
+        toast.error("Usage Limit Exceeded");
+      } else {
+        toast.error(`Failed to upload ${files.length - successCount} file(s)`);
+      }
+    } else if (limitExceededCount > 0) {
+      toast.error("Usage Limit Exceeded");
     } else {
       toast.error("Failed to upload any files");
     }
